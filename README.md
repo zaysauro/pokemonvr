@@ -7,7 +7,7 @@ Point a phone camera at a real Pokémon trading card and augment it with a 3D Po
 ## Current architecture
 
 - Next.js + TypeScript
-- A-Frame 1.8
+- A-Frame 1.6.0 (via CDN, not npm)
 - MindAR 1.2.5 for image tracking
 - A-Frame Extras 7.7 for glTF animation mixing
 - model-viewer WebXR/AR lab
@@ -26,7 +26,7 @@ MindAR supports image tracking and has a dedicated A-Frame integration. A-Frame 
 
 ## First test
 
-The default mode is `demo`, which uses the public MindAR demo image target. This lets us verify:
+The current flow loads the Pokémon 151 catalog (`GET /api/pokemon-151`, TCGdex set `sv3pt5`), compiles the `.mind` target bank in the browser with `MINDAR.Compiler` and caches it in IndexedDB (`pokemonvr-ar-cache`, key `pokemon-151-mind-v3`). This lets us verify:
 
 1. Vercel deployment
 2. HTTPS camera permissions
@@ -50,9 +50,7 @@ and:
 
 `public/targets/card.jpg`
 
-Then set:
-
-`NEXT_PUBLIC_AR_TARGET_MODE=local`
+Note: `NEXT_PUBLIC_AR_TARGET_MODE=local` and a committed `public/targets/pokemon-cards.mind` are not the current flow — the app always compiles the 151-card catalog in the browser (see above). No `.mind` file or `card.jpg` is committed.
 
 ## Supabase
 
@@ -62,6 +60,10 @@ Supabase is optional for the first AR proof-of-concept. The SQL migration in `su
 - `ar_scans`
 
 The intended future architecture is a dynamic card catalog where a target/card ID resolves to a Pokémon, model, animation set and effects.
+
+## Instagram share (MVP)
+
+After a card is found in `/ar`, a "Compartilhar no Instagram" button opens a share sheet with a 1080x1350 card image, download and native share. `POST /api/share` only prepares a draft (`status: "draft"`) for @itsbaruhere — it never publishes. `POST /api/scans` records scans via a server-side Supabase service-role client (`lib/supabase-server.ts`), and `GET /api/pokemon-do-dia` returns the deterministic Pokémon of the day. The migration in `supabase/migrations/002_share_drafts.sql` creates `share_drafts`; apply it in Supabase before relying on draft persistence.
 
 Do not commit secrets. Use Vercel environment variables.
 
@@ -76,7 +78,7 @@ The Pokémon 3D API provides web-optimized models but explicitly notes that Pok�
 ### Phase 1 — prove AR
 - [x] Next.js shell
 - [x] MindAR integration
-- [x] demo image target
+- [x] demo image target (superseded by the 151-card catalog compiled in-browser)
 - [x] GLB loading
 - [x] animation controls
 - [x] 3D/WebXR lab

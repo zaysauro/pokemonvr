@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ShareSheet, { type ShareEntry } from "@/components/ShareSheet";
+import { buildCaption } from "@/lib/share";
 
 const MINDAR_VERSION = "1.2.5";
 const MINDAR_CORE_SCRIPT = `https://cdn.jsdelivr.net/npm/mind-ar@${MINDAR_VERSION}/dist/mindar-image.prod.js`;
@@ -167,6 +169,8 @@ export default function ARExperience() {
   const [pokemonName, setPokemonName] = useState<string | null>(null);
   const [targetCount, setTargetCount] = useState(0);
   const [cardDetails, setCardDetails] = useState<any | null>(null);
+  const [activeEntry, setActiveEntry] = useState<ShareEntry | null>(null);
+  const [showShare, setShowShare] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -290,6 +294,23 @@ export default function ARExperience() {
             setFound(true);
             setPokemonName(entry.name);
             setCardDetails(null);
+            setActiveEntry(entry);
+            setShowShare(false);
+
+            // Registra o scan no servidor. Não bloqueia o AR se falhar:
+            // o scan é telemetria, o modelo 3D já está na tela.
+            fetch("/api/scans", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                card_id: entry.cardId,
+                pokemon_id: entry.dexNumber,
+                device_class: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)
+                  ? "mobile"
+                  : "desktop",
+                browser: navigator.userAgent.slice(0, 120),
+              }),
+            }).catch((err) => console.warn("POST /api/scans", err));
             setStatus(`${entry.name} encontrado — carregando dados da carta…`);
 
             try {
@@ -320,6 +341,8 @@ export default function ARExperience() {
               activeTargetRef.current = null;
               setPokemonName(null);
               setCardDetails(null);
+              setActiveEntry(null);
+              setShowShare(false);
               setStatus("Carta perdida. Aponte novamente para uma carta.");
             }
 
@@ -471,6 +494,34 @@ export default function ARExperience() {
           >
             Idle
           </button>
+
+          <button
+            className="ar-button"
+            disabled={!found || !activeEntry}
+            onClick={() => setShowShare(true)}
+          >
+            Compartilhar no Instagram
+          </button>
+
+          {showShare && activeEntry && (
+            <ShareSheet
+              entry={activeEntry}
+              cardDetails={cardDetails}
+              caption={buildCaption(
+                {
+                  name: activeEntry.name,
+                  dexNumber: activeEntry.dexNumber,
+                  cardId: activeEntry.cardId,
+                  imageUrl: activeEntry.imageUrl,
+                  hp: cardDetails?.hp,
+                  rarity: cardDetails?.rarity,
+                  types: cardDetails?.types,
+                },
+                "scan"
+              )}
+              onClose={() => setShowShare(false)}
+            />
+          )}
         </div>
       </div>
     </main>
